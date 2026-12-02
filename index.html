@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>バレーボール記録</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e8590c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="バレー記録">
+  <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- 画面1：試合一覧 -->
+  <div id="list-view" class="page">
+    <h1>🏐 試合一覧</h1>
+    <section class="card">
+      <h2>新しい試合</h2>
+      <input id="opponent" placeholder="対戦相手">
+      <input id="date" type="date">
+      <button id="start" class="primary wide">試合を開始</button>
+    </section>
+    <div id="match-list"></div>
+    <section class="card">
+      <h2>選手名簿</h2>
+      <button id="roster-btn2" class="wide">名前・背番号を編集</button>
+    </section>
+    <section class="card">
+      <h2>バックアップ</h2>
+      <div class="row">
+        <button id="backup">バックアップを保存</button>
+        <label class="file-btn">復元
+          <input type="file" id="restore-file" accept=".json" hidden>
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <!-- 画面2：試合 -->
+  <div id="match-view" hidden>
+
+    <header class="topbar">
+      <div class="trow">
+        <button id="back" class="ghost">‹ 一覧</button>
+        <b id="title"></b>
+        <button id="hist-btn" class="sm">履歴</button>
+        <button id="cfg-btn" class="sm">試合設定</button>
+        <button id="undo" class="sm">↩ 取消</button>
+        <button id="redo" class="sm">↪ やり直し</button>
+        <button id="tab-toggle" class="sm primary">集計</button>
+      </div>
+      <div class="trow center">
+        <button id="set-minus" class="sm" aria-label="前のセット">‹</button>
+        <div class="setbox">
+          <div class="setlab">
+            <span id="set-label"></span>
+            <span id="set-count"></span>
+          </div>
+          <span id="score" class="score"></span>
+        </div>
+        <button id="set-plus" class="sm" aria-label="次のセット">›</button>
+        <button id="rot-now" class="chip"></button>
+      </div>
+    </header>
+
+    <!-- 記録（1画面に収まる） -->
+    <main id="tab-rec" class="rec noplayer">
+      <section class="col">
+        <div class="colhead">
+          <b>① 選手</b>
+          <div class="colbtns">
+            <button id="roster-btn" class="sm">名簿</button>
+            <button id="keep-btn" class="sm">連続 OFF</button>
+          </div>
+        </div>
+        <div id="players" class="players"></div>
+      </section>
+
+      <section class="col">
+        <div class="colhead"><b>② プレーと結果をタップ</b></div>
+        <div id="matrix" class="matrix"></div>
+      </section>
+
+      <section class="side">
+        <div class="courtbox">
+          <svg id="court-in" class="court" viewBox="0 0 180 180"></svg>
+          <button id="court-clear" class="sm clr">クリア</button>
+        </div>
+        <div class="sidectl">
+          <div class="two">
+            <button id="team-win" class="team-win">＋得点<small>相手ミスなど</small></button>
+            <button id="team-lose" class="team-lose">＋失点<small>相手の得点</small></button>
+          </div>
+          <div id="log" class="log"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 集計 -->
+    <main id="tab-stat" class="stat" hidden>
+      <section class="card">
+        <h2>アタック集計</h2>
+        <div id="set-tabs" class="btn-grid"></div>
+        <div class="wrap"><table id="stats"></table></div>
+      </section>
+
+      <section class="card">
+        <h2>アタックコース</h2>
+        <label>選手<select id="map-player"></select></label>
+        <svg id="court-map" class="court map" viewBox="0 0 180 180"></svg>
+        <div class="legend">
+          <span class="k">●</span>決定 <span class="c">●</span>継続 <span class="e">●</span>ミス
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>ローテーション別</h2>
+        <div class="wrap"><table id="rot-stats"></table></div>
+      </section>
+
+      <section class="card">
+        <h2>書き出し</h2>
+        <div class="row">
+          <button id="csv-summary">集計CSV</button>
+          <button id="csv-events">全記録CSV</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ローテーション -->
+  <dialog id="rot-dlg">
+    <h2>ローテーション（このセット）</h2>
+    <div id="rot-steps" class="rsteps"></div>
+    <div id="rot-court" class="rcourt"></div>
+    <div id="rot-status" class="rstatus"></div>
+    <div class="row">
+      <button id="rot-back">◀ 戻す</button>
+      <button id="rot-fwd">進める ▶</button>
+    </div>
+    <details>
+      <summary>セット開始時の設定</summary>
+      <div class="row">
+        <label>開始ローテ
+          <select id="rot-init">
+            <option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option>
+          </select>
+        </label>
+        <label>最初のサーブ
+          <select id="serve-init">
+            <option value="us">自チーム</option>
+            <option value="them">相手</option>
+          </select>
+        </label>
+      </div>
+      <p class="mu">開始時の配置（コート図と同じ並び）</p>
+      <div id="lineup" class="lineup"></div>
+    </details>
+    <button id="rot-close" class="primary wide" style="margin-top:10px">閉じる</button>
+  </dialog>
+
+  <!-- 選手名簿 -->
+  <dialog id="roster-dlg">
+    <h2>選手名簿</h2>
+    <label>ボタンの表示
+      <select id="pref">
+        <option value="name">名前を大きく</option>
+        <option value="num">背番号を大きく</option>
+      </select>
+    </label>
+    <div id="roster-list" class="rlist"></div>
+    <button id="roster-add" class="wide">＋ 選手を追加</button>
+    <button id="roster-close" class="primary wide" style="margin-top:10px">閉じる</button>
+  </dialog>
+
+  <!-- 履歴 -->
+  <dialog id="hist-dlg">
+    <h2 id="hist-title"></h2>
+    <p class="mu">✕ を押すと、その1件だけを削除します。スコアとローテは自動で計算し直します。</p>
+    <div id="hist-list" class="hlist"></div>
+    <button id="hist-close" class="primary wide" style="margin-top:10px">閉じる</button>
+  </dialog>
+
+  <!-- 試合設定 -->
+  <dialog id="match-dlg">
+    <h2>試合の設定</h2>
+    <label>対戦相手<input id="m-opp"></label>
+    <label>日付<input id="m-date" type="date"></label>
+    <div class="row">
+      <label>試合形式
+        <select id="m-sets">
+          <option value="3">3セット制</option>
+          <option value="5">5セット制</option>
+        </select>
+      </label>
+      <label>通常セットの点数
+        <select id="m-pts">
+          <option value="25">25点</option>
+          <option value="21">21点</option>
+          <option value="15">15点</option>
+        </select>
+      </label>
+      <label>最終セットの点数
+        <select id="m-final">
+          <option value="15">15点</option>
+          <option value="25">25点</option>
+          <option value="21">21点</option>
+        </select>
+      </label>
+    </div>
+    <p class="mu">セットの終了は、規定の点数に届いて2点差がついたときに判定します（デュースあり）。</p>
+    <button id="m-close" class="primary wide">閉じる</button>
+  </dialog>
+
+  <!-- セット終了 -->
+  <dialog id="end-dlg">
+    <h2 id="end-title"></h2>
+    <div id="end-score" class="score big"></div>
+    <p id="end-msg" class="mu" style="text-align:center"></p>
+    <button id="end-next" class="primary wide"></button>
+    <button id="end-stay" class="wide" style="margin-top:8px">このセットを続ける</button>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
